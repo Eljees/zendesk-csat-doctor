@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zendesk-csat-doctor"
+version = "1.0.0"
+description = "Audit a Zendesk satisfaction-ratings CSV export for CSAT problems: invalid scores, duplicate ratings, low CSAT or response rate, agent outliers, and bad ratings with no comment, reason, or follow-up"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+
+[project.scripts]
+zendesk-csat-doctor = "zendesk_csat_doctor:main_entry"
+
+[tool.setuptools]
+py-modules = ["zendesk_csat_doctor"]

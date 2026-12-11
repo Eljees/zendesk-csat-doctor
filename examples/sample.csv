@@ -1,0 +1,32 @@
+rating_id,ticket_id,score,created_at,assignee,comment,reason,group,channel,priority,tags,ticket_created_at,ticket_solved_at,first_reply_time_min,full_resolution_time_min,requester
+R-001,T-201,good,2026-12-01 09:00,Ana,"Quick fix, thanks!",,Support,email,normal,billing,2026-11-30 08:00,2026-11-30 12:00,45,240,alice@example.com
+R-002,T-201,bad,2026-12-03 10:00,Ana,,Slow response,Support,email,normal,billing,2026-11-30 08:00,2026-11-30 12:00,45,240,alice@example.com
+R-003,T-202,Good,2026-12-02 09:15,Ana,Great help,,Support,email,normal,,2026-12-01 08:30,2026-12-01 11:00,30,150,bob@example.com
+R-004,T-203," good ",2026-12-02 10:00,Ana,Solved fast,,Support,chat,high,,2026-12-01 09:00,2026-12-01 10:30,20,90,carol@example.com
+R-005,T-204,GOOD,2026-12-04 11:00,Ana,Friendly agent,,Support,email,normal,,2026-12-03 08:00,2026-12-03 12:00,60,240,dave@example.com
+R-006,T-205,good,2026-12-05 09:30,Ana,All good,,Billing,email,low,refund,2026-12-04 09:00,2026-12-04 13:00,50,240,erin@example.com
+R-007,T-206,good,2026-12-06 10:15,Ana,Thanks,,Support,chat,normal,,2026-12-05 08:15,2026-12-05 11:45,35,210,frank@example.com
+R-008,T-207,good,2026-12-07 09:45,Ana,"Perfect, thanks!",,Support,email,normal,,2026-12-06 08:30,2026-12-06 12:30,40,240,grace@example.com
+R-009,T-208,good,2026-12-08 10:30,Ana,Fast reply,,Billing,email,normal,,2026-12-07 09:00,2026-12-07 12:00,25,180,henry@example.com
+R-010,T-209,bad,2026-12-01 09:00,Ben,,,Support,email,normal,,2026-11-30 08:00,2026-11-30 12:00,120,240,ivy@example.com
+R-011,T-210,bad,2026-12-02 09:00,Ben,,Wrong answer,Support,email,high,,2026-12-01 08:00,2026-12-01 12:00,90,240,jack@example.com
+R-012,T-211,bad,2026-12-03 09:00,Ben,Still broken,,Support,email,normal,,2026-12-02 08:00,2026-12-02 12:00,180,240,karen@example.com
+R-013,T-212,bad,2026-12-04 09:00,Ben,,Slow response,Support,email,normal,,2026-12-03 08:00,2026-12-03 12:00,150,240,leo@example.com
+R-014,T-213,bad,2026-12-05 09:00,Ben,No help at all,Rude agent,Support,email,urgent,,2026-12-04 08:00,2026-12-04 12:00,240,240,mia@example.com
+R-015,T-214,good,2026-12-02 10:00,Ben,OK,,Support,email,normal,,2026-12-01 08:00,2026-12-01 11:00,60,180,nina@example.com
+R-016,T-215,good,2026-12-03 10:00,Ben,Fine,,Support,email,normal,,2026-12-02 08:00,2026-12-02 11:00,45,180,omar@example.com
+R-017,T-216,good,2026-12-04 10:00,Ben,Good,,Support,email,low,,2026-12-03 08:00,2026-12-03 11:00,30,180,pam@example.com
+R-018,T-217,good,2026-12-05 10:00,Ben,Thanks,,Support,email,normal,,2026-12-04 08:00,2026-12-04 11:00,55,180,quinn@example.com
+R-019,T-218,good,2026-12-06 10:00,Ben,Great,,Support,email,normal,,2026-12-05 08:00,2026-12-05 11:00,40,180,rosa@example.com
+R-020,T-219,good,2026-12-02 09:00,Carla,Helpful,,Billing,chat,normal,,2026-12-01 08:00,2026-12-01 11:00,35,180,sam@example.com
+R-021,T-220,good,2026-12-03 09:00,Carla,Nice,,Billing,email,normal,,2026-12-02 08:00,2026-12-02 11:00,30,180,tara@example.com
+R-022,T-221,good,2026-12-04 09:00,Carla,Solved,,Support,chat,normal,,2026-12-03 08:00,2026-12-03 11:00,25,180,uma@example.com
+R-023,T-222,good,2026-12-05 09:00,Carla,Thanks,,Billing,email,low,,2026-12-04 08:00,2026-12-04 11:00,45,180,victor@example.com
+R-024,T-223,bad,2026-12-06 09:00,Carla,Waited too long,Slow response,Support,email,high,,2026-12-05 08:00,2026-12-05 12:00,200,240,wendy@example.com
+R-025,T-224,good,2026-12-06 10:00,,Good service,,Support,email,normal,,2026-12-05 08:00,2026-12-05 11:00,30,180,xena@example.com
+R-026,T-225,good,2026-12-02 09:00,Dan,Good,,Billing,email,normal,,2026-12-01 08:00,2026-12-01 11:00,30,180,yara@example.com
+R-027,T-226,good,2026-12-03 09:00,Dan,Fine,,Support,chat,normal,,2026-12-02 08:00,2026-12-02 11:00,35,180,zack@example.com
+R-028,T-227,good,2026-12-04 09:00,Dan,OK,,Billing,email,low,,2026-12-03 08:00,2026-12-03 11:00,40,180,amy@example.com
+R-029,T-228,bad,2026-11-20 09:00,Dan,,Slow response,Support,email,normal,,2026-10-19 08:00,2026-10-20 12:00,90,240,ben@example.com
+R-030,T-229,offered,2026-10-01 09:00,Ana,Please rate us,,Support,email,normal,,2026-09-30 08:00,2026-09-30 12:00,30,240,cid@example.com
+R-031,T-230,unoffered,2026-12-08 09:00,Ben,,,Support,email,normal,,2026-12-07 08:00,2026-12-07 12:00,30,240,dan@example.com
