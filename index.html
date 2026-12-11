@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zendesk CSAT Doctor - AamirTechs</title>
+<style>
+:root{--navy:#0b1f3a;--gold:#d4a72c;--bg:#f6f8fb;--ink:#1c2733;--muted:#5b6b7c;--line:#d9e1ea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:28px 20px;border-bottom:4px solid var(--gold)}
+header .wrap{max-width:880px;margin:0 auto}
+header h1{margin:0 0 6px;font-size:1.6rem}
+header p{margin:0;color:#c8d4e4}
+main{max-width:880px;margin:24px auto;padding:0 20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(11,31,58,.08)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.card>label:first-child{margin-top:0}
+textarea{width:100%;min-height:180px;padding:10px;border:1px solid var(--line);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
+textarea.small{min-height:110px}
+input[type=text],input[type=number],select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:.95rem;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:4px}
+.grid label{margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:.95rem;cursor:pointer}
+button.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+button.gold{background:var(--gold);color:#0b1f3a;font-weight:600}
+pre{background:#0b1f3a;color:#eef3f9;border-radius:8px;padding:16px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;min-height:60px;font-size:.85rem}
+footer{max-width:880px;margin:0 auto 32px;padding:0 20px;color:var(--muted);font-size:.9rem}
+footer a{color:var(--navy)}
+.hint{color:var(--muted);font-size:.85rem;margin-top:6px;font-weight:400}
+.check{display:flex;align-items:center;gap:8px;font-weight:400;margin:0}
+.check input{width:auto}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Zendesk CSAT Doctor</h1><p>Audit a Zendesk satisfaction ratings CSV export for invalid scores, duplicate ratings, low CSAT or response rate, agent outliers, and bad ratings with no comment, reason, or follow-up.</p></div></header>
+<main><div class="card">
+<label for="file">Input CSV file</label>
+<input type="file" id="file" accept=".csv,text/csv">
+<label for="input">Or paste the Zendesk satisfaction ratings export CSV</label>
+<textarea id="input" spellcheck="false" placeholder="Paste a Zendesk satisfaction ratings export CSV here, or load the sample."></textarea>
+<label for="tickets-file">Tickets file <span class="hint">(--tickets, optional)</span></label>
+<input type="file" id="tickets-file" accept=".csv,text/csv">
+<label for="tickets-input">Or paste the tickets CSV <span class="hint">(ticket_id, status, last_reply_at, reopened_at; leave empty to skip the follow-up check)</span></label>
+<textarea id="tickets-input" class="small" spellcheck="false" placeholder="ticket_id,status,last_reply_at,reopened_at"></textarea>
+<label>Options</label>
+<div class="grid">
+<div><label for="opt-asof">As of date <span class="hint">(--as-of, blank means today)</span></label><input type="text" id="opt-asof" value="2026-12-10" placeholder="2026-12-10"></div>
+<div><label for="opt-format">Output <span class="hint">(--json)</span></label><select id="opt-format"><option value="text">Text</option><option value="json">JSON</option></select></div>
+<div><label for="opt-min-ratings">Min ratings <span class="hint">(--min-ratings)</span></label><input type="number" id="opt-min-ratings" step="1" value="10"></div>
+<div><label for="opt-csat-warn">CSAT warn % <span class="hint">(--csat-warn)</span></label><input type="number" id="opt-csat-warn" step="any" value="85"></div>
+<div><label for="opt-csat-error">CSAT error % <span class="hint">(--csat-error)</span></label><input type="number" id="opt-csat-error" step="any" value="70"></div>
+<div><label for="opt-response-warn">Response warn % <span class="hint">(--response-warn)</span></label><input type="number" id="opt-response-warn" step="any" value="20"></div>
+<div><label for="opt-response-error">Response error % <span class="hint">(--response-error)</span></label><input type="number" id="opt-response-error" step="any" value="10"></div>
+<div><label for="opt-agent-min">Agent min <span class="hint">(--agent-min)</span></label><input type="number" id="opt-agent-min" step="1" value="10"></div>
+<div><label for="opt-agent-gap">Agent gap <span class="hint">(--agent-gap)</span></label><input type="number" id="opt-agent-gap" step="any" value="15"></div>
+<div><label for="opt-bad-comment-warn">Bad comment warn % <span class="hint">(--bad-comment-warn)</span></label><input type="number" id="opt-bad-comment-warn" step="any" value="50"></div>
+<div><label for="opt-group-by">Group by <span class="hint">(--group-by)</span></label><select id="opt-group-by"><option value="assignee">assignee</option><option value="group">group</option><option value="channel">channel</option><option value="tag">tag</option></select></div>
+<div><label for="opt-scale-map">Scale map <span class="hint">(--scale-map, optional)</span></label><input type="text" id="opt-scale-map" value="" placeholder="1-3:bad,4-5:good"></div>
+</div>
+<div class="row"><button class="gold" id="run" type="button">Run check</button><button class="alt" id="sample" type="button">Load sample</button><button class="alt" id="download" type="button">Download report</button></div>
+<label for="out">Report</label>
+<pre id="out">Your report will appear here.</pre>
+</div></main>
+<footer>
+<p>Built by AamirTechs. <a href="https://aamirtechs.github.io/">All tools</a> | <a href="https://github.com/aamirtechs/zendesk-csat-doctor">Source</a></p>
+<p>Privacy: this tool runs 100% in your browser, nothing is uploaded.</p>
+</footer>
+<script id="core">
+// Shared helpers mirroring CPython semantics: str.strip, repr,
+// csv module parsing, datetime.fromisoformat plus the CLI
+// strptime formats, and json.dumps with indent=2. Timestamps
+// are {micro, y, mo, d, h, mi}: BigInt microseconds since the
+// epoch (the UTC instant) plus the wall-clock fields as
+// written, which is what strftime in the CLI reports.
+var PY_WS_CLASS = "\\t\\n\\v\\f\\r \\x1c-\\x1f\\x85\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+var PY_STRIP_RE = new RegExp("^[" + PY_WS_CLASS + "]+|[" + PY_WS_CLASS + "]+$", "g");
+function pyStrip(s) { return String(s).replace(PY_STRIP_RE, ""); }
+function cpLen(s) { return Array.from(String(s)).length; }
+function padRightCp(s, w) {
+  s = String(s);
+  var n = cpLen(s);
+  while (n < w) { s += " "; n++; }
+  return s;
+}
+function padLeftCp(s, w) {
+  s = String(s);
+  var n = cpLen(s);
+  while (n < w) { s = " " + s; n++; }
+  return s;
+}
+function truncCp(s, n) { return Array.from(String(s)).slice(0, n).join(""); }
+function cmpPyStr(a, b) {
+  var aa = Array.from(String(a)), bb = Array.from(String(b));
+  var n = Math.min(aa.length, bb.length);
+  for (var i = 0; i < n; i++) {
+    var ca = aa[i].codePointAt(0), cb = bb[i].codePointAt(0);
+    if (ca !== cb) return ca < cb ? -1 : 1;
+  }
+  if (aa.length === bb.length) return 0;
+  return aa.length < bb.length ? -1 : 1;
+}
+var NON_PRINTABLE_RE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}\p{Zs}]/u;
+function pyIsPrintable(ch, cp) {
+  if (cp === 0x20) return true;
+  return !NON_PRINTABLE_RE.test(ch);
+}
+function hexPad(cp, w) {
+  var h = cp.toString(16);
+  while (h.length < w) h = "0" + h;
+  return h;
+}
+function pyRepr(s) {
+  // Mirrors CPython repr() of a str.
+  s = String(s);
+  var quote = "'";
+  if (s.indexOf("'") >= 0 && s.indexOf('"') < 0) quote = '"';
+  var out = quote;
+  for (const ch of s) {
+    var cp = ch.codePointAt(0);
+    if (ch === quote || ch === "\\") out += "\\" + ch;
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (pyIsPrintable(ch, cp)) out += ch;
+    else if (cp < 0x100) out += "\\x" + hexPad(cp, 2);
+    else if (cp < 0x10000) out += "\\u" + hexPad(cp, 4);
+    else out += "\\U" + hexPad(cp, 8);
+  }
+  return out + quote;
+}
+// CSV parsing with CPython csv module semantics (lenient quoting, CR, LF or
+// CRLF row endings, quotes only special at the start of a field). A line
+// with no characters at all yields a zero-field row, like the csv module.
+function parseCsvRows(text) {
+  text = String(text).replace(/^\uFEFF/, "");
+  var rows = [], row = [], field = "";
+  var state = 0; // 0 = start of field, 1 = in field, 2 = in quoted field, 3 = quote seen in quoted field
+  var skipLF = false, touched = false;
+  function endField() { row.push(field); field = ""; }
+  function endRow() {
+    if (!touched && row.length === 0 && field === "") rows.push([]);
+    else { endField(); rows.push(row); }
+    row = []; touched = false;
+  }
+  for (var i = 0; i < text.length; i++) {
+    var ch = text[i];
+    if (skipLF) { skipLF = false; if (ch === "\n") continue; }
+    if (state === 2) {
+      if (ch === '"') state = 3;
+      else field += ch;
+      continue;
+    }
+    if (state === 3) {
+      if (ch === '"') { field += '"'; state = 2; continue; }
+      state = 1;
+    }
+    if (ch === ",") { endField(); state = 0; touched = true; continue; }
+    if (ch === "\r" || ch === "\n") {
+      endRow(); state = 0;
+      if (ch === "\r") skipLF = true;
+      continue;
+    }
+    if (state === 0 && ch === '"') { state = 2; touched = true; continue; }
+    field += ch; state = 1; touched = true;
+  }
+  if (state !== 0 || row.length > 0 || field !== "") endRow();
+  return rows;
+}
+function isLeap(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+var MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function validDate(y, mo, d) {
+  if (y < 1 || y > 9999 || mo < 1 || mo > 12 || d < 1) return false;
+  var dim = MONTH_DAYS[mo - 1] + (mo === 2 && isLeap(y) ? 1 : 0);
+  return d <= dim;
+}
+function daysFromCivil(y, m, d) {
+  var yy = m <= 2 ? y - 1 : y;
+  var era = Math.floor(yy / 400);
+  var yoe = yy - era * 400;
+  var mp = (m + 9) % 12;
+  var doy = Math.floor((153 * mp + 2) / 5) + d - 1;
+  var doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+function civilFromDays(z) {
+  z += 719468;
+  var era = Math.floor(z / 146097);
+  var doe = z - era * 146097;
+  var yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+  var y = yoe + era * 400;
+  var doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+  var mp = Math.floor((5 * doy + 2) / 153);
+  var d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  var mo = mp < 10 ? mp + 3 : mp - 9;
+  return { y: mo <= 2 ? y + 1 : y, mo: mo, d: d };
+}
+function isoWeek1Monday(y) {
+  var jan4 = daysFromCivil(y, 1, 4);
+  var dow = (((jan4 + 3) % 7) + 7) % 7; // Monday = 0; epoch day 0 was a Thursday
+  return jan4 - dow;
+}
+function isoWeeksInYear(y) {
+  var jan1 = daysFromCivil(y, 1, 1);
+  var dow = (((jan1 + 3) % 7) + 7) % 7;
+  return (dow === 3 || (dow === 2 && isLeap(y))) ? 53 : 52;
+}
+function makeTs(y, mo, d, h, mi, s, micro, offsetSec) {
+  var epochSec = daysFromCivil(y, mo, d) * 86400 + h * 3600 + mi * 60 + s - (offsetSec || 0);
+  return { micro: BigInt(epochSec) * 1000000n + BigInt(micro), y: y, mo: mo, d: d, h: h, mi: mi };
+}
+function floorDivBig(a, b) {
+  var q = a / b;
+  if (a % b !== 0n && a < 0n) q -= 1n;
+  return q;
+}
+function daysBetween(asOf, ts) {
+  // (as_of - ts).days: timedelta days, floored.
+  return Number(floorDivBig(asOf.micro - ts.micro, 86400000000n));
+}
+function nowTs() {
+  var micro = BigInt(Date.now()) * 1000n;
+  var totalSec = floorDivBig(micro, 1000000n);
+  var days = floorDivBig(totalSec, 86400n);
+  var rem = totalSec - days * 86400n;
+  var c = civilFromDays(Number(days));
+  return { micro: micro, y: c.y, mo: c.mo, d: c.d, h: Number(rem / 3600n), mi: Number((rem % 3600n) / 60n) };
+}
+function p2(n) { return (n < 10 ? "0" : "") + n; }
+function fmtDate(ts) { return ts.y + "-" + p2(ts.mo) + "-" + p2(ts.d); }
+function fmtDateTime(ts) { return fmtDate(ts) + " " + p2(ts.h) + ":" + p2(ts.mi); }
+function parseIsoOffset(off) {
+  if (off === "") return 0;
+  var om = /^([+-])(\d{2})(?::?(\d{2}))?(?::?(\d{2}))?$/.exec(off);
+  if (!om) return null;
+  var oh = +om[2], omi = om[3] === undefined ? 0 : +om[3], osec = om[4] === undefined ? 0 : +om[4];
+  if (oh > 23 || omi > 59 || osec > 59) return null;
+  return (om[1] === "-" ? -1 : 1) * (oh * 3600 + omi * 60 + osec);
+}
+function parseIsoTime(t) {
+  var m = /^(\d{1,2})(?::(\d{2}))?(?::(\d{2}))?(?:[.,](\d+))?(.*)$/.exec(t);
+  if (!m) return null;
+  var h = +m[1];
+  var mi = m[2] === undefined ? null : +m[2];
+  var sec = m[3] === undefined ? null : +m[3];
+  var micro = m[4] === undefined ? 0 : parseInt((m[4] + "000000").slice(0, 6), 10);
+  var rest = m[5];
+  if (mi === null && sec === null && m[4] === undefined && rest !== "" &&
+      !/^[+-]/.test(rest) && rest !== "Z" && rest !== "z") {
+    // Basic-format time: HH, HHMM or HHMMSS, then fraction or offset.
+    var bm = /^(\d{2})(\d{2})?(\d{2})?(?:[.,](\d+))?(.*)$/.exec(t);
+    if (!bm) return null;
+    h = +bm[1];
+    mi = bm[2] === undefined ? 0 : +bm[2];
+    sec = bm[3] === undefined ? 0 : +bm[3];
+    micro = bm[4] === undefined ? 0 : parseInt((bm[4] + "000000").slice(0, 6), 10);
+    rest = bm[5];
+  }
+  if (mi === null) mi = 0;
+  if (sec === null) sec = 0;
+  var offsetSec = parseIsoOffset(rest);
+  if (offsetSec === null) return null;
+  if (h > 23 || mi > 59 || sec > 59) return null;
+  return { h: h, mi: mi, s: sec, micro: micro, offsetSec: offsetSec };
+}
+function isoParse(s) {
+  // Mirrors datetime.fromisoformat on Python 3.11 and newer.
+  var m, y, mo, d, rest;
+  if ((m = /^(\d{4})-W(\d{2})-(\d)/.exec(s))) {
+    var wy = +m[1], wk = +m[2], wd = +m[3];
+    if (wk < 1 || wk > isoWeeksInYear(wy) || wd < 1 || wd > 7) return null;
+    var c = civilFromDays(isoWeek1Monday(wy) + (wk - 1) * 7 + (wd - 1));
+    y = c.y; mo = c.mo; d = c.d;
+    rest = s.slice(m[0].length);
+  } else if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) {
+    y = +m[1]; mo = +m[2]; d = +m[3];
+    if (!validDate(y, mo, d)) return null;
+    rest = s.slice(m[0].length);
+  } else if ((m = /^(\d{4})(\d{2})(\d{2})/.exec(s))) {
+    y = +m[1]; mo = +m[2]; d = +m[3];
+    if (!validDate(y, mo, d)) return null;
+    rest = s.slice(m[0].length);
+  } else return null;
+  if (rest === "") return makeTs(y, mo, d, 0, 0, 0, 0, 0);
+  var tm = parseIsoTime(rest.slice(1));
+  if (!tm) return null;
+  return makeTs(y, mo, d, tm.h, tm.mi, tm.s, tm.micro, tm.offsetSec);
+}
+var STRPTIME = [
+  { re: /^(\d{4})-(\d{1,2})-(\d{1,2})T(\d{1,2}):(\d{1,2}):(\d{1,2})$/, kind: "ymd", time: "hms" },
+  { re: /^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})$/, kind: "ymd", time: "hms" },
+  { re: /^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2})$/, kind: "ymd", time: "hm" },
+  { re: /^(\d{4})-(\d{1,2})-(\d{1,2})$/, kind: "ymd", time: "" },
+  { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{1,2})$/, kind: "dmy", time: "hm" },
+  { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{1,2})$/, kind: "mdy", time: "hm" },
+  { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, kind: "dmy", time: "" },
+  { re: /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, kind: "mdy", time: "" }
+];
+function tryStrptime(t, spec) {
+  var m = spec.re.exec(t);
+  if (!m) return null;
+  var y, mo, d, h = 0, mi = 0, s = 0;
+  if (spec.kind === "ymd") { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if (spec.kind === "dmy") { d = +m[1]; mo = +m[2]; y = +m[3]; }
+  else { mo = +m[1]; d = +m[2]; y = +m[3]; }
+  if (spec.time === "hms") { h = +m[4]; mi = +m[5]; s = +m[6]; }
+  else if (spec.time === "hm") { h = +m[4]; mi = +m[5]; }
+  if (!validDate(y, mo, d)) return null;
+  if (h > 23 || mi > 59 || s > 59) return null;
+  return makeTs(y, mo, d, h, mi, s, 0, 0);
+}
+function parseTimestamp(text) {
+  if (text === null || text === undefined) return null;
+  var t = pyStrip(String(text));
+  if (!t) return null;
+  var cand = t;
+  if (/[Zz]$/.test(cand)) cand = cand.slice(0, -1) + "+00:00";
+  var parsed = isoParse(cand);
+  if (parsed) return parsed;
+  for (var i = 0; i < STRPTIME.length; i++) {
+    parsed = tryStrptime(cand, STRPTIME[i]);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+function parseCount(text) {
+  // Returns {value: BigInt or null, valid: bool}, mirroring parse_count.
+  if (text === null || text === undefined) return { value: null, valid: true };
+  var t = pyStrip(String(text)).split(",").join("");
+  if (t === "") return { value: null, valid: true };
+  var m = /^([+-]?)([0-9](?:_?[0-9])*)$/.exec(t);
+  if (!m) return { value: null, valid: false };
+  var v = BigInt(m[2].replace(/_/g, ""));
+  if (m[1] === "-") v = -v;
+  if (v < 0n) return { value: null, valid: false };
+  return { value: v, valid: true };
+}
+function parseSemicolonList(text) {
+  if (text === null || text === undefined) return [];
+  return String(text).split(";").map(function (item) { return pyStrip(item); })
+    .filter(function (item) { return item !== ""; });
+}
+// Pure logic port of zendesk_csat_doctor.py. No DOM access in this
+// block. Timestamps are the {micro, y, mo, d, h, mi} shape from the
+// shared helpers.
+function pyIntBig(text) {
+  var t = pyStrip(String(text));
+  var m = /^([+-]?)([0-9](?:_?[0-9])*)$/.exec(t);
+  if (!m) return null;
+  var v = BigInt(m[2].replace(/_/g, ""));
+  return m[1] === "-" ? -v : v;
+}
+function pyFloat(text) {
+  var t = pyStrip(String(text));
+  var low = t.toLowerCase();
+  if (low === "inf" || low === "+inf" || low === "infinity" || low === "+infinity") return Infinity;
+  if (low === "-inf" || low === "-infinity") return -Infinity;
+  if (low === "nan" || low === "+nan" || low === "-nan") return NaN;
+  if (!/^[+-]?([0-9](?:_?[0-9])*)?(\.[0-9](?:_?[0-9])*)?([eE][+-]?[0-9](?:_?[0-9])*)?$/.test(t)) return null;
+  if (!/[0-9]/.test(t)) return null;
+  return Number(t.replace(/_/g, ""));
+}
+function roundScaledHalfEven(x, digits) {
+  // Python round(x, digits) / %.Nf on a double: exact binary value
+  // rounded to digits decimals, ties to even. Returns BigInt scaled
+  // by 10^digits, or null for nan/inf handled by callers.
+  var buf = new DataView(new ArrayBuffer(8));
+  buf.setFloat64(0, x);
+  var bits = buf.getBigUint64(0);
+  var sign = (bits >> 63n) !== 0n;
+  var expBits = Number((bits >> 52n) & 0x7ffn);
+  var frac = bits & ((1n << 52n) - 1n);
+  var mant, e2;
+  if (expBits === 0) { mant = frac; e2 = -1074; }
+  else { mant = frac | (1n << 52n); e2 = expBits - 1075; }
+  var num = mant * (10n ** BigInt(digits));
+  var scaled;
+  if (e2 >= 0) {
+    scaled = num << BigInt(e2);
+  } else {
+    var shift = BigInt(-e2);
+    var q = num >> shift;
+    var r = num - (q << shift);
+    var half = 1n << (shift - 1n);
+    if (r > half || (r === half && (q & 1n) === 1n)) q += 1n;
+    scaled = q;
+  }
+  return sign ? -scaled : scaled;
+}
+function formatFixed(x, digits) {
+  if (Number.isNaN(x)) return "nan";
+  if (x === Infinity) return "inf";
+  if (x === -Infinity) return "-inf";
+  var scaled = roundScaledHalfEven(x, digits);
+  var neg = scaled < 0n || (scaled === 0n && Object.is(x, -0));
+  var a = scaled < 0n ? -scaled : scaled;
+  var s = a.toString();
+  if (digits === 0) return (neg ? "-" : "") + s;
+  while (s.length <= digits) s = "0" + s;
+  return (neg ? "-" : "") + s.slice(0, s.length - digits) + "." + s.slice(s.length - digits);
+}
+function round2Raw(x) {
+  // JSON number for Python round(x, 2): shortest decimal form.
+  var scaled = roundScaledHalfEven(x, 2);
+  var neg = scaled < 0n;
+  var a = neg ? -scaled : scaled;
+  var whole = (a / 100n).toString();
+  var frac = Number(a % 100n);
+  var fracText;
+  if (frac === 0) fracText = "0";
+  else if (frac % 10 === 0) fracText = String(frac / 10);
+  else fracText = (frac < 10 ? "0" : "") + frac;
+  return { __raw: (neg ? "-" : "") + whole + "." + fracText };
+}
+var VALID_SCORES = ["good", "bad", "offered", "unoffered"];
+function Finding(severity, code, count, message, examples) {
+  return { severity: severity, code: code, count: count, message: message, examples: examples || [] };
+}
+function findingStr(f) {
+  return f.severity.toUpperCase() + " [" + f.code + "] x" + f.count + ": " + f.message;
+}
+function exampleFor(row) {
+  return {
+    rating_id: row.rating_id,
+    ticket_id: row.ticket_id,
+    assignee: row.assignee || "(unassigned)",
+    score: row.score || row.raw_score
+  };
+}
+function parseScaleMap(spec) {
+  var ranges = [];
+  var parts = String(spec).split(",");
+  for (var i = 0; i < parts.length; i++) {
+    var part = pyStrip(parts[i]);
+    if (!part || part.indexOf(":") < 0) {
+      throw new Error("--scale-map part " + pyRepr(part) + " must look like 1-3:bad");
+    }
+    var idx = part.lastIndexOf(":");
+    var rangeText = part.slice(0, idx);
+    var label = pyStrip(part.slice(idx + 1)).toLowerCase();
+    if (VALID_SCORES.indexOf(label) < 0) {
+      throw new Error("--scale-map label " + pyRepr(label) + " is not one of good, bad, offered, or unoffered");
+    }
+    rangeText = pyStrip(rangeText);
+    var low, high;
+    var dash = rangeText.indexOf("-");
+    if (dash >= 0) {
+      low = pyIntBig(rangeText.slice(0, dash));
+      high = pyIntBig(rangeText.slice(dash + 1));
+      if (low === null || high === null) {
+        throw new Error("--scale-map range " + pyRepr(rangeText) + " is not a whole number range");
+      }
+    } else {
+      low = high = pyIntBig(rangeText);
+      if (low === null) {
+        throw new Error("--scale-map value " + pyRepr(rangeText) + " is not a whole number");
+      }
+    }
+    if (low > high) {
+      throw new Error("--scale-map range " + pyRepr(rangeText) + " has its low end above its high end");
+    }
+    ranges.push([low, high, label]);
+  }
+  return ranges;
+}
+function normalizeScore(raw, scaleMap) {
+  if (raw === null || raw === undefined) return [null, "score is empty"];
+  var cleaned = pyStrip(String(raw));
+  if (!cleaned) return [null, "score is empty"];
+  var lowered = cleaned.toLowerCase();
+  if (VALID_SCORES.indexOf(lowered) >= 0) return [lowered, null];
+  var number = pyIntBig(cleaned);
+  if (number === null) {
+    return [null, "score " + pyRepr(raw) + " is not good, bad, offered, or unoffered"];
+  }
+  if (!scaleMap) {
+    return [null, "numeric score " + pyRepr(raw) + " has an unknown scale, pass --scale-map"];
+  }
+  for (var i = 0; i < scaleMap.length; i++) {
+    if (scaleMap[i][0] <= number && number <= scaleMap[i][1]) return [scaleMap[i][2], null];
+  }
+  return [null, "numeric score " + pyRepr(raw) + " is outside the --scale-map ranges"];
+}
+function splitTags(text) {
+  if (text === null || text === undefined) return [];
+  return String(text).split(";").join(",").split(",")
+    .map(function (p) { return pyStrip(p); })
+    .filter(function (p) { return p !== ""; });
+}
+function checkFieldLimit(row) {
+  for (var i = 0; i < row.length; i++) {
+    if (cpLen(row[i]) > 131072) {
+      throw new Error("field larger than field limit (131072)");
+    }
+  }
+}
+function cellsMap(header, row) {
+  var cells = new Map();
+  for (var j = 0; j < header.length; j++) cells.set(header[j], row[j]);
+  return cells;
+}
+function parseRatings(text, source, scaleMap) {
+  var findings = [], rows = [];
+  var allRows = parseCsvRows(String(text));
+  if (!allRows.length) throw new Error(source + " is empty, no header row found");
+  try { checkFieldLimit(allRows[0]); } catch (e) {
+    throw new Error(source + " is not a readable CSV file: " + e.message);
+  }
+  var header = allRows[0].map(function (n) { return pyStrip(n); });
+  if (header.length) header[0] = header[0].replace(/^\uFEFF+/, "");
+  var required = ["rating_id", "ticket_id", "score", "created_at", "assignee"];
+  for (var i = 0; i < required.length; i++) {
+    if (header.indexOf(required[i]) < 0) {
+      throw new Error(source + " is missing required column " + required[i] +
+        " (header is: " + header.join(", ") + ")");
+    }
+  }
+  var columns = {};
+  ["comment", "reason", "group", "channel", "priority", "tags",
+   "ticket_created_at", "ticket_solved_at", "first_reply_time_min",
+   "full_resolution_time_min", "requester"].forEach(function (c) {
+    columns[c] = header.indexOf(c) >= 0;
+  });
+  for (var r = 1; r < allRows.length; r++) {
+    var row = allRows[r], lineNumber = r + 1;
+    checkFieldLimit(row);
+    if (!row.length || row.every(function (c) { return pyStrip(c) === ""; })) continue;
+    if (row.length !== header.length) {
+      findings.push(Finding("error", "csat.malformed-row", 1,
+        "row " + lineNumber + " has " + row.length + " fields but the header has " +
+        header.length + ", so the row was skipped",
+        [{ rating_id: "row " + lineNumber, ticket_id: "-", assignee: "-", score: "-" }]));
+      continue;
+    }
+    var cells = cellsMap(header, row);
+    var rawCreated = cells.get("created_at");
+    var created = parseTimestamp(rawCreated);
+    if (pyStrip(rawCreated) && created === null) {
+      throw new Error("row " + lineNumber + ": created_at " + pyRepr(rawCreated) + " is not a readable date");
+    }
+    if (!pyStrip(rawCreated)) {
+      throw new Error("row " + lineNumber + ": created_at is empty, so the rating has no date");
+    }
+    var solved = null;
+    if (columns.ticket_solved_at) {
+      var rawSolved = cells.get("ticket_solved_at");
+      if (pyStrip(rawSolved)) {
+        solved = parseTimestamp(rawSolved);
+        if (solved === null) {
+          throw new Error("row " + lineNumber + ": ticket_solved_at " + pyRepr(rawSolved) + " is not a readable date");
+        }
+      }
+    }
+    var ticketCreated = null;
+    if (columns.ticket_created_at) {
+      var rawTicketCreated = cells.get("ticket_created_at");
+      if (pyStrip(rawTicketCreated)) {
+        ticketCreated = parseTimestamp(rawTicketCreated);
+        if (ticketCreated === null) {
+          throw new Error("row " + lineNumber + ": ticket_created_at " + pyRepr(rawTicketCreated) + " is not a readable date");
+        }
+      }
+    }
+    var rawScore = cells.get("score");
+    var norm = normalizeScore(rawScore, scaleMap);
+    var record = {
+      rating_id: pyStrip(cells.get("rating_id")),
+      ticket_id: pyStrip(cells.get("ticket_id")),
+      score: norm[0],
+      raw_score: pyStrip(rawScore),
+      created_at: created,
+      assignee: pyStrip(cells.get("assignee")),
+      comment: columns.comment ? cells.get("comment") : "",
+      reason: columns.reason ? cells.get("reason") : "",
+      group: columns.group ? cells.get("group") : "",
+      channel: columns.channel ? cells.get("channel") : "",
+      priority: columns.priority ? cells.get("priority") : "",
+      tags: columns.tags ? splitTags(cells.get("tags")) : [],
+      ticket_created_at: ticketCreated,
+      ticket_solved_at: solved,
+      first_reply_time_min: columns.first_reply_time_min ? cells.get("first_reply_time_min") : "",
+      full_resolution_time_min: columns.full_resolution_time_min ? cells.get("full_resolution_time_min") : "",
+      requester: columns.requester ? cells.get("requester") : "",
+      line: lineNumber
+    };
+    if (record.score === null) {
+      findings.push(Finding("error", "csat.invalid-score", 1,
+        (record.rating_id || ("row " + lineNumber)) + ": " + norm[1] +
+        ", so the rating was left out of the CSAT math",
+        [exampleFor(record)]));
+    }
+    rows.push(record);
+  }
+  return { rows: rows, findings: findings, columns: columns };
+}
+function loadTickets(text, source) {
+  var allRows = parseCsvRows(String(text));
+  if (!allRows.length) throw new Error(source + " is empty, no header row found");
+  checkFieldLimit(allRows[0]);
+  var header = allRows[0].map(function (n) { return pyStrip(n); });
+  if (header.length) header[0] = header[0].replace(/^\uFEFF+/, "");
+  if (header.indexOf("ticket_id") < 0) {
+    throw new Error(source + " is missing required column ticket_id (header is: " +
+      header.join(", ") + ")");
+  }
+  var tickets = new Map();
+  for (var r = 1; r < allRows.length; r++) {
+    var row = allRows[r], lineNumber = r + 1;
+    checkFieldLimit(row);
+    if (!row.length || row.every(function (c) { return pyStrip(c) === ""; })) continue;
+    if (row.length !== header.length) continue;
+    var cells = cellsMap(header, row);
+    var ticketId = pyStrip(cells.get("ticket_id"));
+    if (!ticketId) continue;
+    var lastReply = null;
+    if (header.indexOf("last_reply_at") >= 0) {
+      var rawReply = cells.get("last_reply_at");
+      if (pyStrip(rawReply)) {
+        lastReply = parseTimestamp(rawReply);
+        if (lastReply === null) {
+          throw new Error("tickets row " + lineNumber + ": last_reply_at " + pyRepr(rawReply) + " is not a readable date");
+        }
+      }
+    }
+    var reopened = null;
+    if (header.indexOf("reopened_at") >= 0) {
+      var rawReopened = cells.get("reopened_at");
+      if (pyStrip(rawReopened)) {
+        reopened = parseTimestamp(rawReopened);
+        if (reopened === null) {
+          throw new Error("tickets row " + lineNumber + ": reopened_at " + pyRepr(rawReopened) + " is not a readable date");
+        }
+      }
+    }
+    tickets.set(ticketId, {
+      status: pyStrip(cells.has("status") ? cells.get("status") : ""),
+      last_reply_at: lastReply,
+      reopened_at: reopened
+    });
+  }
+  return tickets;
+}
+function dedupeRows(rows) {
+  var byTicket = new Map();
+  rows.forEach(function (row) {
+    if (!byTicket.has(row.ticket_id)) byTicket.set(row.ticket_id, []);
+    byTicket.get(row.ticket_id).push(row);
+  });
+  var deduped = [], duplicateGroups = [];
+  Array.from(byTicket.keys()).sort(cmpPyStr).forEach(function (ticketId) {
+    var group = byTicket.get(ticketId);
+    if (group.length > 1) duplicateGroups.push(group);
+    var latest = group[0];
+    for (var i = 1; i < group.length; i++) {
+      if (group[i].created_at.micro >= latest.created_at.micro) latest = group[i];
+    }
+    deduped.push(latest);
+  });
+  deduped.sort(function (a, b) {
+    return a.created_at.micro < b.created_at.micro ? -1 :
+      (a.created_at.micro > b.created_at.micro ? 1 : 0);
+  });
+  return { deduped: deduped, duplicateGroups: duplicateGroups };
+}
+function csatOf(rows) {
+  var good = rows.filter(function (r) { return r.score === "good"; }).length;
+  var bad = rows.filter(function (r) { return r.score === "bad"; }).length;
+  if (good + bad === 0) return null;
+  return good * 100.0 / (good + bad);
+}
+function responseRateOf(rows) {
+  var offered = rows.filter(function (r) {
+    return r.score === "good" || r.score === "bad" || r.score === "offered";
+  }).length;
+  var rated = rows.filter(function (r) {
+    return r.score === "good" || r.score === "bad";
+  }).length;
+  if (offered === 0) return null;
+  return rated * 100.0 / offered;
+}
+function groupKey(row, groupBy) {
+  if (groupBy === "assignee") return [row.assignee || "(unassigned)"];
+  if (groupBy === "group") return [pyStrip(row.group) || "(no group)"];
+  if (groupBy === "channel") return [pyStrip(row.channel) || "(no channel)"];
+  return row.tags.length ? row.tags : ["(no tag)"];
+}
+function audit(deduped, duplicateGroups, asOf, columns, tickets, opts) {
+  var findings = [], notes = [];
+  var rated = deduped.filter(function (r) { return r.score === "good" || r.score === "bad"; });
+  var badRows = rated.filter(function (r) { return r.score === "bad"; });
+  var teamCsat = csatOf(rated);
+  var responseRate = responseRateOf(deduped);
+  duplicateGroups.forEach(function (group) {
+    findings.push(Finding("error", "csat.duplicate-ticket", group.length,
+      "ticket " + group[0].ticket_id + " was rated " + group.length +
+      " times, so only the latest rating counted in the CSAT math; keep one rating per ticket in the export",
+      group.slice(0, 5).map(exampleFor)));
+  });
+  if (!rated.length) {
+    findings.push(Finding("warning", "csat.no-ratings", 1,
+      "no ratings in the export are good or bad, so CSAT is n/a; check the export covers solved tickets that were actually rated",
+      deduped.slice(0, 5).map(exampleFor)));
+  } else if (teamCsat !== null) {
+    if (teamCsat < opts.csatError) {
+      findings.push(Finding("error", "csat.low-score", 1,
+        "team CSAT is " + formatFixed(teamCsat, 2) + "%, below the " +
+        formatFixed(opts.csatError, 0) + "% error line; read the bad-rating reasons and follow up the worst agents first",
+        badRows.slice(0, 5).map(exampleFor)));
+    } else if (teamCsat < opts.csatWarn) {
+      findings.push(Finding("warning", "csat.low-score", 1,
+        "team CSAT is " + formatFixed(teamCsat, 2) + "%, below the " +
+        formatFixed(opts.csatWarn, 0) + "% warn line; read the bad-rating reasons and follow up the worst agents first",
+        badRows.slice(0, 5).map(exampleFor)));
+    }
+  }
+  if (responseRate !== null) {
+    if (responseRate < opts.responseError) {
+      findings.push(Finding("error", "csat.low-response-rate", 1,
+        "response rate is " + formatFixed(responseRate, 2) + "%, below the " +
+        formatFixed(opts.responseError, 0) + "% error line; fewer customers are rating at all, so ask for ratings on more solved tickets"));
+    } else if (responseRate < opts.responseWarn) {
+      findings.push(Finding("warning", "csat.low-response-rate", 1,
+        "response rate is " + formatFixed(responseRate, 2) + "%, below the " +
+        formatFixed(opts.responseWarn, 0) + "% warn line; fewer customers are rating at all, so ask for ratings on more solved tickets"));
+    }
+  }
+  if (columns.comment) {
+    if (badRows.length) {
+      var without = badRows.filter(function (r) { return !pyStrip(r.comment); });
+      var percent = without.length * 100.0 / badRows.length;
+      if (percent > opts.badCommentWarn) {
+        findings.push(Finding("warning", "csat.bad-without-comment", without.length,
+          formatFixed(percent, 1) + "% of bad ratings have no comment, above the " +
+          formatFixed(opts.badCommentWarn, 0) + "% line; ask for a reason on the rating form so bad ratings can be acted on",
+          without.slice(0, 5).map(exampleFor)));
+      }
+    }
+  } else {
+    notes.push("bad-without-comment check skipped (no comment column)");
+  }
+  if (columns.reason) {
+    badRows.forEach(function (row) {
+      if (!pyStrip(row.reason)) {
+        findings.push(Finding("warning", "csat.bad-without-reason", 1,
+          "bad rating " + (row.rating_id || row.ticket_id) +
+          " has no reason recorded, so nobody knows what went wrong; add a reason to the rating form",
+          [exampleFor(row)]));
+      }
+    });
+  } else {
+    notes.push("bad-without-reason check skipped (no reason column)");
+  }
+  if (rated.length && teamCsat !== null) {
+    var byAssignee = new Map();
+    rated.forEach(function (row) {
+      var name = row.assignee || "(unassigned)";
+      if (!byAssignee.has(name)) byAssignee.set(name, []);
+      byAssignee.get(name).push(row);
+    });
+    Array.from(byAssignee.keys()).sort(cmpPyStr).forEach(function (name) {
+      if (name === "(unassigned)") return;
+      var agentRows = byAssignee.get(name);
+      if (BigInt(agentRows.length) < opts.agentMin) return;
+      var agentCsat = csatOf(agentRows);
+      if (agentCsat === null) return;
+      var gap = teamCsat - agentCsat;
+      if (gap >= opts.agentGap) {
+        var examples = agentRows.slice(0, 5)
+          .filter(function (r) { return r.score === "bad"; }).map(exampleFor);
+        if (!examples.length) examples = agentRows.slice(0, 5).map(exampleFor);
+        findings.push(Finding("warning", "csat.agent-outlier", 1,
+          name + " has CSAT " + formatFixed(agentCsat, 2) + "% on " + agentRows.length +
+          " rated tickets, " + formatFixed(gap, 2) + " points below the team " +
+          formatFixed(teamCsat, 2) + "%; coach this agent first",
+          examples));
+      }
+    });
+  }
+  if (rated.length) {
+    var groupColumn = { group: "group", channel: "channel", tag: "tags" }[opts.groupBy];
+    if (groupColumn !== undefined && !columns[groupColumn]) {
+      notes.push("group-concentration check skipped (no " + groupColumn + " column)");
+    } else {
+      var grouped = new Map();
+      rated.forEach(function (row) {
+        groupKey(row, opts.groupBy).forEach(function (key) {
+          if (!grouped.has(key)) grouped.set(key, []);
+          grouped.get(key).push(row);
+        });
+      });
+      Array.from(grouped.keys()).sort(cmpPyStr).forEach(function (key) {
+        var members = grouped.get(key);
+        var badCount = members.filter(function (r) { return r.score === "bad"; }).length;
+        var share = members.length ? badCount * 100.0 / members.length : 0.0;
+        if (badCount >= 5 && share >= 50) {
+          findings.push(Finding("warning", "csat.group-concentration", 1,
+            key + " has " + badCount + " bad ratings out of " + members.length +
+            " rated (" + formatFixed(share, 1) + "% bad), so the problem is concentrated there, not spread across the team; look at that " +
+            opts.groupBy + " first",
+            members.slice(0, 5).filter(function (r) { return r.score === "bad"; }).map(exampleFor)));
+        }
+      });
+    }
+  } else {
+    notes.push("group-concentration check skipped (no rated tickets)");
+  }
+  if (columns.ticket_solved_at) {
+    deduped.forEach(function (row) {
+      if (row.ticket_solved_at === null) return;
+      var diffMicro = row.created_at.micro - row.ticket_solved_at.micro;
+      if (diffMicro > 28n * 86400000000n) {
+        findings.push(Finding("warning", "csat.late-rating", 1,
+          "rating " + (row.rating_id || row.ticket_id) + " arrived " +
+          Number(floorDivBig(diffMicro, 86400000000n)) + " days after ticket " +
+          row.ticket_id + " was solved, past the 28-day window, so the customer rated a stale memory; send the rating request sooner",
+          [exampleFor(row)]));
+      }
+    });
+  } else {
+    notes.push("late-rating check skipped (no ticket_solved_at column)");
+  }
+  deduped.forEach(function (row) {
+    if (row.score !== "offered") return;
+    var diffMicro = asOf.micro - row.created_at.micro;
+    if (diffMicro > 28n * 86400000000n) {
+      findings.push(Finding("info", "csat.offered-expired", 1,
+        "offered rating " + (row.rating_id || row.ticket_id) + " is " +
+        Number(floorDivBig(diffMicro, 86400000000n)) +
+        " days old and still unanswered, past the 28-day window; it no longer counts toward the response rate",
+        [exampleFor(row)]));
+    }
+  });
+  if (columns.comment) {
+    deduped.forEach(function (row) {
+      if (row.score === "offered" && pyStrip(row.comment)) {
+        findings.push(Finding("warning", "csat.offered-with-comment", 1,
+          "offered rating " + (row.rating_id || row.ticket_id) +
+          " carries a comment even though the customer never rated; read the comment, it may be feedback in disguise",
+          [exampleFor(row)]));
+      }
+    });
+  } else {
+    notes.push("offered-with-comment check skipped (no comment column)");
+  }
+  rated.forEach(function (row) {
+    if (!row.assignee) {
+      findings.push(Finding("warning", "csat.unassigned-rated", 1,
+        "rated ticket " + row.ticket_id +
+        " has no assignee, so the rating cannot be credited to anyone; assign the ticket before it is solved",
+        [exampleFor(row)]));
+    }
+  });
+  if (tickets === null) {
+    notes.push("follow-up check skipped (no tickets file)");
+  } else {
+    badRows.forEach(function (row) {
+      var ticket = tickets.get(row.ticket_id);
+      if (ticket === undefined) return;
+      var replied = ticket.last_reply_at !== null &&
+        ticket.last_reply_at.micro > row.created_at.micro;
+      var reopened = ticket.reopened_at !== null &&
+        ticket.reopened_at.micro > row.created_at.micro;
+      if (!replied && !reopened) {
+        findings.push(Finding("warning", "csat.bad-no-followup", 1,
+          "bad-rated ticket " + row.ticket_id +
+          " has no later reply or reopen, so the customer was never followed up; reply to the ticket",
+          [exampleFor(row)]));
+      }
+    });
+  }
+  if (BigInt(rated.length) < opts.minRatings) {
+    findings.push(Finding("info", "csat.small-sample", 1,
+      "only " + rated.length + " rated tickets, below the " + opts.minRatings.toString() +
+      " minimum; small sample, treat with caution"));
+  }
+  return { findings: findings, notes: notes };
+}
+function summarize(rows, deduped, findings, opts) {
+  var rated = deduped.filter(function (r) { return r.score === "good" || r.score === "bad"; });
+  var good = rated.filter(function (r) { return r.score === "good"; }).length;
+  var bad = rated.filter(function (r) { return r.score === "bad"; }).length;
+  var offered = deduped.filter(function (r) { return r.score === "offered"; }).length;
+  var unoffered = deduped.filter(function (r) { return r.score === "unoffered"; }).length;
+  var teamCsat = csatOf(rated);
+  var responseRate = responseRateOf(deduped);
+  var errors = findings.filter(function (f) { return f.severity === "error"; }).length;
+  var warnings = findings.filter(function (f) { return f.severity === "warning"; }).length;
+  var infos = findings.filter(function (f) { return f.severity === "info"; }).length;
+  var verdict = errors ? "FAIL" : (warnings ? "WARN" : "PASS");
+  var byAssignee = new Map();
+  deduped.forEach(function (row) {
+    var name = row.assignee || "(unassigned)";
+    if (!byAssignee.has(name)) {
+      byAssignee.set(name, { assignee: name, rated: 0, good: 0, bad: 0, offered: 0 });
+    }
+    var entry = byAssignee.get(name);
+    if (row.score === "good" || row.score === "bad") {
+      entry.rated++;
+      if (row.score === "good") entry.good++; else entry.bad++;
+    } else if (row.score === "offered") {
+      entry.offered++;
+    }
+  });
+  var assigneeTable = [];
+  byAssignee.forEach(function (entry) {
+    var agentRows = rated.filter(function (r) {
+      return (r.assignee || "(unassigned)") === entry.assignee;
+    });
+    var entryCsat = csatOf(agentRows);
+    var entryResponse = responseRateOf(deduped.filter(function (r) {
+      return (r.assignee || "(unassigned)") === entry.assignee;
+    }));
+    var flag = "OK";
+    if (entryCsat !== null && teamCsat !== null) {
+      var gap = teamCsat - entryCsat;
+      if (entry.assignee !== "(unassigned)" &&
+          BigInt(entry.rated) >= opts.agentMin && gap >= opts.agentGap) flag = "OUTLIER";
+      else if (entryCsat < opts.csatWarn) flag = "LOW";
+    }
+    assigneeTable.push({
+      assignee: entry.assignee, rated: entry.rated, good: entry.good,
+      bad: entry.bad, csat: entryCsat, response_rate: entryResponse, flag: flag
+    });
+  });
+  assigneeTable.sort(function (a, b) {
+    if (a.rated !== b.rated) return b.rated - a.rated;
+    return cmpPyStr(a.assignee, b.assignee);
+  });
+  function buildGroupTable(field) {
+    function keyOf(row) {
+      return field === "group" ? (pyStrip(row.group) || "(no group)")
+        : (pyStrip(row.channel) || "(no channel)");
+    }
+    var grouped = new Map();
+    deduped.forEach(function (row) {
+      var key = keyOf(row);
+      if (!grouped.has(key)) grouped.set(key, { name: key, rated: 0, good: 0, bad: 0 });
+      var entry = grouped.get(key);
+      if (row.score === "good" || row.score === "bad") {
+        entry.rated++;
+        if (row.score === "good") entry.good++; else entry.bad++;
+      }
+    });
+    var table = [];
+    grouped.forEach(function (entry) {
+      table.push({
+        name: entry.name, rated: entry.rated, good: entry.good, bad: entry.bad,
+        bad_share: entry.rated ? entry.bad * 100.0 / entry.rated : null,
+        csat: csatOf(rated.filter(function (r) { return keyOf(r) === entry.name; }))
+      });
+    });
+    table.sort(function (a, b) {
+      if (a.bad !== b.bad) return b.bad - a.bad;
+      if (a.rated !== b.rated) return b.rated - a.rated;
+      return cmpPyStr(a.name, b.name);
+    });
+    return table;
+  }
+  var reasons = new Map();
+  rated.forEach(function (row) {
+    if (row.score !== "bad") return;
+    var reason = pyStrip(row.reason);
+    if (!reason) return;
+    reasons.set(reason, (reasons.get(reason) || 0) + 1);
+  });
+  var reasonTable = Array.from(reasons.entries()).map(function (pair) {
+    return { reason: pair[0], count: pair[1] };
+  });
+  reasonTable.sort(function (a, b) {
+    if (a.count !== b.count) return b.count - a.count;
+    return cmpPyStr(a.reason, b.reason);
+  });
+  var dateMin = null, dateMax = null;
+  rows.forEach(function (row) {
+    if (dateMin === null || row.created_at.micro < dateMin.micro) dateMin = row.created_at;
+    if (dateMax === null || row.created_at.micro > dateMax.micro) dateMax = row.created_at;
+  });
+  return {
+    rows_read: rows.length,
+    tickets: deduped.length,
+    offered: offered + rated.length,
+    rated: rated.length,
+    good: good,
+    bad: bad,
+    unoffered: unoffered,
+    csat: teamCsat,
+    response_rate: responseRate,
+    verdict: verdict,
+    findings: findings.length,
+    errors: errors,
+    warnings: warnings,
+    infos: infos,
+    date_min: dateMin,
+    date_max: dateMax,
+    by_assignee: assigneeTable,
+    by_group: buildGroupTable("group"),
+    by_channel: buildGroupTable("channel"),
+    bad_reasons: reasonTable
+  };
+}
+function pctText(value) {
+  return value === null ? "n/a" : formatFixed(value, 2) + "%";
+}
+function renderText(source, asOf, summary, findings, notes, columns) {
+  var lines = [];
+  lines.push("zendesk-csat-doctor 1.0.0");
+  lines.push("file: " + source);
+  lines.push("rows read: " + summary.rows_read);
+  lines.push("as-of: " + fmtDate(asOf));
+  if (summary.date_min !== null) {
+    lines.push("date range: " + fmtDate(summary.date_min) + " to " + fmtDate(summary.date_max));
+  }
+  lines.push("");
+  lines.push("Headline:");
+  lines.push(padRightCp("offered", 14) + " " + padLeftCp(String(summary.offered), 6));
+  lines.push(padRightCp("rated", 14) + " " + padLeftCp(String(summary.rated), 6));
+  lines.push(padRightCp("good", 14) + " " + padLeftCp(String(summary.good), 6));
+  lines.push(padRightCp("bad", 14) + " " + padLeftCp(String(summary.bad), 6));
+  lines.push(padRightCp("unoffered", 14) + " " + padLeftCp(String(summary.unoffered), 6));
+  lines.push(padRightCp("CSAT", 14) + " " + padLeftCp(pctText(summary.csat), 6));
+  lines.push(padRightCp("response rate", 14) + " " + padLeftCp(pctText(summary.response_rate), 6));
+  lines.push(padRightCp("verdict", 14) + " " + padLeftCp(summary.verdict, 6));
+  lines.push("");
+  lines.push("By assignee:");
+  lines.push(padRightCp("assignee", 14) + " " + padLeftCp("rated", 5) + " " +
+    padLeftCp("good", 5) + " " + padLeftCp("bad", 5) + " " +
+    padLeftCp("CSAT", 8) + " " + padLeftCp("response", 8) + " " + padRightCp("flag", 7));
+  summary.by_assignee.forEach(function (entry) {
+    lines.push(padRightCp(truncCp(entry.assignee, 14), 14) + " " +
+      padLeftCp(String(entry.rated), 5) + " " + padLeftCp(String(entry.good), 5) + " " +
+      padLeftCp(String(entry.bad), 5) + " " + padLeftCp(pctText(entry.csat), 8) + " " +
+      padLeftCp(pctText(entry.response_rate), 8) + " " + padRightCp(entry.flag, 7));
+  });
+  lines.push("");
+  lines.push("By group (bad count desc):");
+  lines.push(padRightCp("group", 14) + " " + padLeftCp("rated", 5) + " " +
+    padLeftCp("good", 5) + " " + padLeftCp("bad", 5) + " " +
+    padLeftCp("bad share", 9) + " " + padLeftCp("CSAT", 8));
+  summary.by_group.forEach(function (entry) {
+    lines.push(padRightCp(truncCp(entry.name, 14), 14) + " " +
+      padLeftCp(String(entry.rated), 5) + " " + padLeftCp(String(entry.good), 5) + " " +
+      padLeftCp(String(entry.bad), 5) + " " + padLeftCp(pctText(entry.bad_share), 9) + " " +
+      padLeftCp(pctText(entry.csat), 8));
+  });
+  lines.push("");
+  lines.push("By channel (bad count desc):");
+  lines.push(padRightCp("channel", 14) + " " + padLeftCp("rated", 5) + " " +
+    padLeftCp("good", 5) + " " + padLeftCp("bad", 5) + " " +
+    padLeftCp("bad share", 9) + " " + padLeftCp("CSAT", 8));
+  summary.by_channel.forEach(function (entry) {
+    lines.push(padRightCp(truncCp(entry.name, 14), 14) + " " +
+      padLeftCp(String(entry.rated), 5) + " " + padLeftCp(String(entry.good), 5) + " " +
+      padLeftCp(String(entry.bad), 5) + " " + padLeftCp(pctText(entry.bad_share), 9) + " " +
+      padLeftCp(pctText(entry.csat), 8));
+  });
+  if (columns.reason) {
+    lines.push("");
+    lines.push("Bad-rating reasons:");
+    lines.push(padRightCp("reason", 30) + " " + padLeftCp("count", 5));
+    summary.bad_reasons.forEach(function (entry) {
+      lines.push(padRightCp(truncCp(entry.reason, 30), 30) + " " + padLeftCp(String(entry.count), 5));
+    });
+  }
+  lines.push("");
+  lines.push("Findings: " + summary.findings + " (" + summary.errors + " errors, " +
+    summary.warnings + " warnings, " + summary.infos + " info)");
+  findings.forEach(function (item) {
+    lines.push("");
+    lines.push(findingStr(item));
+    item.examples.slice(0, 5).forEach(function (example) {
+      lines.push("    rating " + (example.rating_id || "-") + ", ticket " +
+        example.ticket_id + ", " + example.assignee + ", " + example.score);
+    });
+  });
+  if (notes.length) {
+    lines.push("");
+    lines.push("Notes:");
+    notes.forEach(function (note) { lines.push("  - " + note); });
+  }
+  if (summary.findings === 0) {
+    lines.push("");
+    lines.push("All ratings clean.");
+  }
+  return lines.join("\n") + "\n";
+}
+function renderJson(source, asOf, summary, findings, notes) {
+  function roundedEntries(entries, keys) {
+    return entries.map(function (entry) {
+      var out = {};
+      Object.keys(entry).forEach(function (k) {
+        out[k] = keys.indexOf(k) >= 0 && entry[k] !== null ? round2Raw(entry[k]) : entry[k];
+      });
+      return out;
+    });
+  }
+  var report = {
+    rows_read: summary.rows_read,
+    tickets: summary.tickets,
+    offered: summary.offered,
+    rated: summary.rated,
+    good: summary.good,
+    bad: summary.bad,
+    unoffered: summary.unoffered,
+    csat: summary.csat !== null ? round2Raw(summary.csat) : null,
+    response_rate: summary.response_rate !== null ? round2Raw(summary.response_rate) : null,
+    verdict: summary.verdict,
+    findings: findings.map(function (f) {
+      return {
+        severity: f.severity, code: f.code, count: f.count, message: f.message,
+        examples: f.examples
+      };
+    }),
+    errors: summary.errors,
+    warnings: summary.warnings,
+    infos: summary.infos,
+    date_min: summary.date_min !== null ? fmtDateTime(summary.date_min) : null,
+    date_max: summary.date_max !== null ? fmtDateTime(summary.date_max) : null,
+    by_assignee: roundedEntries(summary.by_assignee, ["csat", "response_rate"]),
+    by_group: roundedEntries(summary.by_group, ["bad_share", "csat"]),
+    by_channel: roundedEntries(summary.by_channel, ["bad_share", "csat"]),
+    bad_reasons: summary.bad_reasons,
+    file: source,
+    as_of: fmtDate(asOf),
+    notes: notes
+  };
+  return pyJson(report, 0) + "\n";
+}
+function parseIntOption(v, defValue, flagName) {
+  if (v === undefined || v === null || v === "") return defValue;
+  var value = pyIntBig(String(v));
+  if (value === null) {
+    throw new Error("argument " + flagName + ": invalid int value: " + pyRepr(String(v)));
+  }
+  return value;
+}
+function parseFloatOption(v, defValue, flagName) {
+  if (v === undefined || v === null || v === "") return defValue;
+  var value = pyFloat(String(v));
+  if (value === null) {
+    throw new Error("argument " + flagName + ": invalid float value: " + pyRepr(String(v)));
+  }
+  return value;
+}
+window.runTool = function (csvText, options) {
+  options = options || {};
+  try {
+    var opts = {
+      minRatings: parseIntOption(options.minRatings, 10n, "--min-ratings"),
+      csatWarn: parseFloatOption(options.csatWarn, 85, "--csat-warn"),
+      csatError: parseFloatOption(options.csatError, 70, "--csat-error"),
+      responseWarn: parseFloatOption(options.responseWarn, 20, "--response-warn"),
+      responseError: parseFloatOption(options.responseError, 10, "--response-error"),
+      agentMin: parseIntOption(options.agentMin, 10n, "--agent-min"),
+      agentGap: parseFloatOption(options.agentGap, 15, "--agent-gap"),
+      badCommentWarn: parseFloatOption(options.badCommentWarn, 50, "--bad-comment-warn"),
+      groupBy: options.groupBy === undefined || options.groupBy === null || options.groupBy === ""
+        ? "assignee" : String(options.groupBy)
+    };
+    if (["assignee", "group", "channel", "tag"].indexOf(opts.groupBy) < 0) {
+      throw new Error("argument --group-by: invalid choice: " + pyRepr(opts.groupBy) +
+        " (choose from 'assignee', 'group', 'channel', 'tag')");
+    }
+    if (opts.minRatings < 0n) return "ERROR: --min-ratings must be at least 0\n";
+    if (opts.agentMin < 0n) return "ERROR: --agent-min must be at least 0\n";
+    var percentOpts = [
+      ["--csat-warn", opts.csatWarn], ["--csat-error", opts.csatError],
+      ["--response-warn", opts.responseWarn], ["--response-error", opts.responseError],
+      ["--agent-gap", opts.agentGap], ["--bad-comment-warn", opts.badCommentWarn]
+    ];
+    for (var i = 0; i < percentOpts.length; i++) {
+      if (percentOpts[i][1] < 0 || percentOpts[i][1] > 100) {
+        return "ERROR: " + percentOpts[i][0] + " must be between 0 and 100\n";
+      }
+    }
+    if (opts.csatError > opts.csatWarn) {
+      return "ERROR: --csat-error must not be above --csat-warn\n";
+    }
+    if (opts.responseError > opts.responseWarn) {
+      return "ERROR: --response-error must not be above --response-warn\n";
+    }
+    var scaleMap = null;
+    if (options.scaleMap !== undefined && options.scaleMap !== null && String(options.scaleMap) !== "") {
+      scaleMap = parseScaleMap(String(options.scaleMap));
+    }
+    var asOf;
+    if (options.asOf === undefined || options.asOf === null || String(options.asOf) === "") {
+      asOf = nowTs();
+    } else {
+      asOf = parseTimestamp(String(options.asOf));
+      if (asOf === null) {
+        return "ERROR: --as-of " + pyRepr(String(options.asOf)) + " is not a readable date\n";
+      }
+    }
+    var source = options.filename ? String(options.filename) : "<text>";
+    var parsed = parseRatings(
+      csvText === undefined || csvText === null ? "" : String(csvText), source, scaleMap);
+    var tickets = null;
+    if (options.ticketsText !== undefined && options.ticketsText !== null) {
+      tickets = loadTickets(String(options.ticketsText), options.ticketsFilename ? String(options.ticketsFilename) : "<text>");
+    }
+    var dedupedResult = dedupeRows(parsed.rows);
+    var auditResult = audit(dedupedResult.deduped, dedupedResult.duplicateGroups,
+      asOf, parsed.columns, tickets, opts);
+    var findings = parsed.findings.concat(auditResult.findings);
+    var summary = summarize(parsed.rows, dedupedResult.deduped, findings, opts);
+    if (options.json) return renderJson(source, asOf, summary, findings, auditResult.notes);
+    return renderText(source, asOf, summary, findings, auditResult.notes, parsed.columns);
+  } catch (e) {
+    return "ERROR: " + e.message + "\n";
+  }
+};
+function pyJsonEscape(s) {
+  var out = '"';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i), ch = s[i];
+    if (ch === '"') out += '\\"';
+    else if (ch === "\\") out += "\\\\";
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (ch === "\b") out += "\\b";
+    else if (ch === "\f") out += "\\f";
+    else if (c < 0x20 || c > 0x7e) {
+      var hex = c.toString(16);
+      while (hex.length < 4) hex = "0" + hex;
+      out += "\\u" + hex;
+    } else out += ch;
+  }
+  return out + '"';
+}
+function pyJson(value, ind) {
+  var pad = " ".repeat(ind), pad2 = " ".repeat(ind + 2);
+  if (value === null) return "null";
+  if (value === true) return "true";
+  if (value === false) return "false";
+  if (typeof value === "bigint") return value.toString();
+  if (value && value.__raw !== undefined) return value.__raw;
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return pyJsonEscape(value);
+  if (value && value.__pairs !== undefined) {
+    if (!value.__pairs.length) return "{}";
+    return "{\n" + value.__pairs.map(function (pair) {
+      return pad2 + pyJsonEscape(pair[0]) + ": " + pyJson(pair[1], ind + 2);
+    }).join(",\n") + "\n" + pad + "}";
+  }
+  if (Array.isArray(value)) {
+    if (!value.length) return "[]";
+    return "[\n" + value.map(function (item) {
+      return pad2 + pyJson(item, ind + 2);
+    }).join(",\n") + "\n" + pad + "]";
+  }
+  var keys = Object.keys(value);
+  if (!keys.length) return "{}";
+  return "{\n" + keys.map(function (k) {
+    return pad2 + pyJsonEscape(k) + ": " + pyJson(value[k], ind + 2);
+  }).join(",\n") + "\n" + pad + "}";
+}
+</script>
+<script>
+var SAMPLE = "rating_id,ticket_id,score,created_at,assignee,comment,reason,group,channel,priority,tags,ticket_created_at,ticket_solved_at,first_reply_time_min,full_resolution_time_min,requester\nR-001,T-201,good,2026-12-01 09:00,Ana,\"Quick fix, thanks!\",,Support,email,normal,billing,2026-11-30 08:00,2026-11-30 12:00,45,240,alice@example.com\nR-002,T-201,bad,2026-12-03 10:00,Ana,,Slow response,Support,email,normal,billing,2026-11-30 08:00,2026-11-30 12:00,45,240,alice@example.com\nR-003,T-202,Good,2026-12-02 09:15,Ana,Great help,,Support,email,normal,,2026-12-01 08:30,2026-12-01 11:00,30,150,bob@example.com\nR-004,T-203,\" good \",2026-12-02 10:00,Ana,Solved fast,,Support,chat,high,,2026-12-01 09:00,2026-12-01 10:30,20,90,carol@example.com\nR-005,T-204,GOOD,2026-12-04 11:00,Ana,Friendly agent,,Support,email,normal,,2026-12-03 08:00,2026-12-03 12:00,60,240,dave@example.com\nR-006,T-205,good,2026-12-05 09:30,Ana,All good,,Billing,email,low,refund,2026-12-04 09:00,2026-12-04 13:00,50,240,erin@example.com\nR-007,T-206,good,2026-12-06 10:15,Ana,Thanks,,Support,chat,normal,,2026-12-05 08:15,2026-12-05 11:45,35,210,frank@example.com\nR-008,T-207,good,2026-12-07 09:45,Ana,\"Perfect, thanks!\",,Support,email,normal,,2026-12-06 08:30,2026-12-06 12:30,40,240,grace@example.com\nR-009,T-208,good,2026-12-08 10:30,Ana,Fast reply,,Billing,email,normal,,2026-12-07 09:00,2026-12-07 12:00,25,180,henry@example.com\nR-010,T-209,bad,2026-12-01 09:00,Ben,,,Support,email,normal,,2026-11-30 08:00,2026-11-30 12:00,120,240,ivy@example.com\nR-011,T-210,bad,2026-12-02 09:00,Ben,,Wrong answer,Support,email,high,,2026-12-01 08:00,2026-12-01 12:00,90,240,jack@example.com\nR-012,T-211,bad,2026-12-03 09:00,Ben,Still broken,,Support,email,normal,,2026-12-02 08:00,2026-12-02 12:00,180,240,karen@example.com\nR-013,T-212,bad,2026-12-04 09:00,Ben,,Slow response,Support,email,normal,,2026-12-03 08:00,2026-12-03 12:00,150,240,leo@example.com\nR-014,T-213,bad,2026-12-05 09:00,Ben,No help at all,Rude agent,Support,email,urgent,,2026-12-04 08:00,2026-12-04 12:00,240,240,mia@example.com\nR-015,T-214,good,2026-12-02 10:00,Ben,OK,,Support,email,normal,,2026-12-01 08:00,2026-12-01 11:00,60,180,nina@example.com\nR-016,T-215,good,2026-12-03 10:00,Ben,Fine,,Support,email,normal,,2026-12-02 08:00,2026-12-02 11:00,45,180,omar@example.com\nR-017,T-216,good,2026-12-04 10:00,Ben,Good,,Support,email,low,,2026-12-03 08:00,2026-12-03 11:00,30,180,pam@example.com\nR-018,T-217,good,2026-12-05 10:00,Ben,Thanks,,Support,email,normal,,2026-12-04 08:00,2026-12-04 11:00,55,180,quinn@example.com\nR-019,T-218,good,2026-12-06 10:00,Ben,Great,,Support,email,normal,,2026-12-05 08:00,2026-12-05 11:00,40,180,rosa@example.com\nR-020,T-219,good,2026-12-02 09:00,Carla,Helpful,,Billing,chat,normal,,2026-12-01 08:00,2026-12-01 11:00,35,180,sam@example.com\nR-021,T-220,good,2026-12-03 09:00,Carla,Nice,,Billing,email,normal,,2026-12-02 08:00,2026-12-02 11:00,30,180,tara@example.com\nR-022,T-221,good,2026-12-04 09:00,Carla,Solved,,Support,chat,normal,,2026-12-03 08:00,2026-12-03 11:00,25,180,uma@example.com\nR-023,T-222,good,2026-12-05 09:00,Carla,Thanks,,Billing,email,low,,2026-12-04 08:00,2026-12-04 11:00,45,180,victor@example.com\nR-024,T-223,bad,2026-12-06 09:00,Carla,Waited too long,Slow response,Support,email,high,,2026-12-05 08:00,2026-12-05 12:00,200,240,wendy@example.com\nR-025,T-224,good,2026-12-06 10:00,,Good service,,Support,email,normal,,2026-12-05 08:00,2026-12-05 11:00,30,180,xena@example.com\nR-026,T-225,good,2026-12-02 09:00,Dan,Good,,Billing,email,normal,,2026-12-01 08:00,2026-12-01 11:00,30,180,yara@example.com\nR-027,T-226,good,2026-12-03 09:00,Dan,Fine,,Support,chat,normal,,2026-12-02 08:00,2026-12-02 11:00,35,180,zack@example.com\nR-028,T-227,good,2026-12-04 09:00,Dan,OK,,Billing,email,low,,2026-12-03 08:00,2026-12-03 11:00,40,180,amy@example.com\nR-029,T-228,bad,2026-11-20 09:00,Dan,,Slow response,Support,email,normal,,2026-10-19 08:00,2026-10-20 12:00,90,240,ben@example.com\nR-030,T-229,offered,2026-10-01 09:00,Ana,Please rate us,,Support,email,normal,,2026-09-30 08:00,2026-09-30 12:00,30,240,cid@example.com\nR-031,T-230,unoffered,2026-12-08 09:00,Ben,,,Support,email,normal,,2026-12-07 08:00,2026-12-07 12:00,30,240,dan@example.com\n";
+var TICKETS_SAMPLE = "ticket_id,status,last_reply_at,reopened_at\nT-209,solved,2026-12-01 09:30,\nT-210,solved,,\nT-211,solved,,2026-12-04 08:00\nT-212,solved,,\nT-213,solved,2026-12-06 10:00,\nT-223,solved,2026-12-07 09:00,\nT-228,solved,,\n";
+var inputEl = document.getElementById("input");
+var ticketsEl = document.getElementById("tickets-input");
+var outEl = document.getElementById("out");
+var formatEl = document.getElementById("opt-format");
+var fileName = "examples/sample.csv";
+var ticketsFileName = "examples/tickets.csv";
+var lastReport = "";
+function readFileInto(el, input, setName) {
+  input.addEventListener("change", function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    setName(f.name);
+    var reader = new FileReader();
+    reader.onload = function () { el.value = String(reader.result || ""); };
+    reader.readAsText(f);
+  });
+}
+readFileInto(inputEl, document.getElementById("file"), function (n) { fileName = n; });
+readFileInto(ticketsEl, document.getElementById("tickets-file"), function (n) { ticketsFileName = n; });
+inputEl.addEventListener("input", function () { fileName = "<text>"; });
+ticketsEl.addEventListener("input", function () { ticketsFileName = "<text>"; });
+function el(id) { return document.getElementById(id); }
+function runNow() {
+  var options = {
+    filename: fileName,
+    ticketsFilename: ticketsFileName,
+    ticketsText: ticketsEl.value === "" ? null : ticketsEl.value,
+    asOf: el("opt-asof").value,
+    json: formatEl.value === "json",
+    minRatings: el("opt-min-ratings").value,
+    csatWarn: el("opt-csat-warn").value,
+    csatError: el("opt-csat-error").value,
+    responseWarn: el("opt-response-warn").value,
+    responseError: el("opt-response-error").value,
+    agentMin: el("opt-agent-min").value,
+    agentGap: el("opt-agent-gap").value,
+    badCommentWarn: el("opt-bad-comment-warn").value,
+    groupBy: el("opt-group-by").value,
+    scaleMap: el("opt-scale-map").value
+  };
+  try {
+    lastReport = window.runTool(inputEl.value, options);
+    outEl.textContent = lastReport;
+  } catch (e) {
+    lastReport = "ERROR: " + e.message + "\n";
+    outEl.textContent = lastReport;
+  }
+}
+function loadSample() {
+  inputEl.value = SAMPLE;
+  ticketsEl.value = TICKETS_SAMPLE;
+  fileName = "examples/sample.csv";
+  ticketsFileName = "examples/tickets.csv";
+  el("opt-asof").value = "2026-12-10";
+  el("opt-min-ratings").value = "10";
+  el("opt-csat-warn").value = "85";
+  el("opt-csat-error").value = "70";
+  el("opt-response-warn").value = "20";
+  el("opt-response-error").value = "10";
+  el("opt-agent-min").value = "10";
+  el("opt-agent-gap").value = "15";
+  el("opt-bad-comment-warn").value = "50";
+  el("opt-group-by").value = "assignee";
+  el("opt-scale-map").value = "";
+}
+document.getElementById("sample").addEventListener("click", function () {
+  loadSample();
+  runNow();
+});
+document.getElementById("run").addEventListener("click", runNow);
+document.getElementById("download").addEventListener("click", function () {
+  var text = lastReport || outEl.textContent;
+  var blob = new Blob([text], { type: "text/plain" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = formatEl.value === "json" ? "zendesk-csat-report.json" : "zendesk-csat-report.txt";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+loadSample();
+runNow();
+</script>
+</body>
+</html>
